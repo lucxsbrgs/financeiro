@@ -28,7 +28,7 @@ h3{font-size:17px;margin-bottom:12px}
 input{width:100%;background:var(--c2);border:1px solid var(--b);border-radius:10px;padding:12px;color:var(--t);font:inherit;margin:5px 0 12px}input:focus{outline:0;border-color:var(--p2)}
 .btn{border:0;border-radius:11px;padding:13px;font:inherit;font-weight:700;width:100%;margin-top:8px;background:var(--c2);color:var(--t)}
 .btn.p{background:var(--p)}.btn.w{background:#25d366;color:#06301c}.btn.d{color:var(--r);background:rgba(239,68,68,.1)}
-.pay{padding:9px 0;border-bottom:1px solid var(--b);font-size:13px}.pay button{background:0;border:0;color:var(--t3);font-size:16px}
+.pay{padding:9px 0;border-bottom:1px solid var(--b);font-size:13px}.pay button{margin-left:6px;background:0;border:0;color:var(--t3);font-size:16px}
 .empty{text-align:center;color:var(--t3);padding:36px 10px;line-height:1.6}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin:5px 0 8px}.chip{padding:7px 13px;border-radius:99px;background:var(--c2);border:1px solid var(--b);font-weight:700;font-size:12px}.chip.on{background:rgba(192,193,255,.15);border-color:var(--p2);color:var(--p2)}
 .prev{font-size:13px;color:var(--p2);background:rgba(192,193,255,.08);border-radius:10px;padding:10px;margin:-4px 0 12px}.prev:empty{display:none}
@@ -67,18 +67,19 @@ function erow(e){const p=person(e.d.pid),t=e.x.st=='paga'?['okt','Paga']:e.late?
  return `<div class="card it ${e.d.type}" onclick="detail('${e.d.id}')"><div class=row><b>${esc(e.d.desc)}${e.n>1?` · ${e.x.i+1}/${e.n}`:''}</b><span class="tag ${t[0]}">${t[1]}</span></div><div class=sub>${esc(p?p.name:'')} · ${esc(e.d.cat||NC)} · vence ${fd(e.x.due)}</div><div class=row style="margin-top:6px"><span></span><b>${R(e.x.v)}</b></div></div>`}
 function grp(l,k){const o={};l.forEach(e=>{const n=k(e);o[n]=(o[n]||0)+left(e)});const r=Object.entries(o).sort((a,b)=>b[1]-a[1]);return r.length?r.map(([n,v])=>`<div class="pay row"><span>${esc(n)}</span><b>${R(v)}</b></div>`).join(''):'<div class=sub>Nada pendente.</div>'}
 function calView(){const all=ent(),m=all.filter(e=>e.x.due.startsWith(ym())),first=new Date(cy,cm,1).getDay(),dim=new Date(cy,cm+1,0).getDate(),sm=l=>l.reduce((s,e)=>s+left(e),0),
- pend=m.filter(e=>e.x.st!='paga'),late=m.filter(e=>e.late),tot=m.reduce((s,e)=>s+e.x.v,0),pm=S.debts.filter(d=>d.type==ct).flatMap(d=>d.pay).filter(x=>x.d.startsWith(ym())).reduce((s,x)=>s+x.v,0),
- prox=all.filter(e=>e.x.st!='paga'&&e.x.due>=today()).sort((a,b)=>a.x.due.localeCompare(b.x.due)).slice(0,3),
+ pend=m.filter(e=>e.x.st!='paga'),late=m.filter(e=>e.late),tot=m.reduce((s,e)=>s+e.x.v,0),pm=m.reduce((s,e)=>s+e.x.pp,0),
+ prox=m.filter(e=>e.x.st!='paga'&&e.x.due>=today()).sort((a,b)=>a.x.due.localeCompare(b.x.due)).slice(0,3),
  cells=Array(first).fill('<i></i>').concat(Array.from({length:dim},(_,i)=>{const dd=i+1,l=m.filter(e=>+e.x.due.slice(8)==dd),dots=(l.some(e=>e.x.st=='paga')?'<i class=dg></i>':'')+(l.some(e=>e.late)?'<i class=dr></i>':'')+(l.some(e=>e.x.st!='paga'&&!e.late)?'<i class=dp></i>':'');
   return `<div class="cc ${cd==dd?'on':''} ${ym()+'-'+String(dd).padStart(2,'0')==today()?'td':''}" onclick="selDay(${dd})"><b>${dd}</b><span class=dots>${dots}</span>${l.length?`<small>${l.length}</small>`:''}</div>`})).join(''),dl=cd?m.filter(e=>+e.x.due.slice(8)==cd):[];
  return `<div class=tabs><button class="${ct=='pagar'?'on':''}" onclick="setCt('pagar')">Eu devo</button><button class="${ct=='receber'?'on':''}" onclick="setCt('receber')">Me devem</button></div>
  <div class=row style="margin-bottom:10px"><button class=qb style="width:44px;margin:0" onclick="calNav(-1)">‹</button><b>${MN[cm]} ${cy}</b><button class=qb style="width:44px;margin:0" onclick="calNav(1)">›</button></div>
- <div class=sum><div class=card><div class=lbl>Compromissos do mês</div><div class=big>${R(tot)}</div><div class=sub>${m.length} parcela(s)</div></div><div class=card><div class=lbl>${ct=='pagar'?'Pago':'Recebido'} no mês</div><div class=big style="color:var(--g)">${R(pm)}</div></div><div class=card><div class=lbl>Pendente</div><div class=big>${R(sm(pend))}</div></div><div class=card><div class=lbl>Atrasado</div><div class=big style="color:var(--r)">${R(sm(late))}</div></div></div>
+ <div class=sum><div class=card><div class=lbl>Compromissos do mês</div><div class=big>${R(tot)}</div><div class=sub>${m.length} parcela(s)</div></div><div class=card><div class=lbl>${ct=='pagar'?'Pago':'Recebido'} do mês</div><div class=big style="color:var(--g)">${R(pm)}</div></div><div class=card><div class=lbl>Pendente</div><div class=big>${R(sm(pend))}</div></div><div class=card><div class=lbl>Atrasado</div><div class=big style="color:var(--r)">${R(sm(late))}</div></div></div>
  ${prox.length?`<div class=lbl style="margin:4px 0 6px">Próximos vencimentos</div>${prox.map(erow).join('')}`:''}
  <div class=cg>${['D','S','T','Q','Q','S','S'].map(x=>`<small class=lbl style="text-align:center">${x}</small>`).join('')}${cells}</div>
  <div class=sub style="margin:6px 0 12px"><i class="dg dd"></i> paga &nbsp;<i class="dr dd"></i> atrasada &nbsp;<i class="dp dd"></i> pendente</div>
  ${cd?`<div class=lbl style="margin-bottom:6px">${String(cd).padStart(2,'0')}/${String(cm+1).padStart(2,'0')} · ${dl.length} dívida(s) · previsto ${R(dl.reduce((s,e)=>s+e.x.v,0))}</div>${dl.length?dl.map(erow).join(''):'<div class=sub>Nenhum vencimento neste dia.</div>'}`:''}
  <details><summary class=lbl>Pendências do mês (${pend.length})</summary>${pend.sort((a,b)=>a.x.due.localeCompare(b.x.due)).map(erow).join('')||'<div class=sub>Nenhuma.</div>'}</details>
+ <details><summary class=lbl>Pagas do mês (${m.length-pend.length})</summary>${m.filter(e=>e.x.st=='paga').sort((a,b)=>a.x.due.localeCompare(b.x.due)).map(erow).join('')||'<div class=sub>Nenhuma.</div>'}</details>
  <details><summary class=lbl>Pendências por favorecido</summary>${grp(pend,e=>(person(e.d.pid)||{}).name||'—')}</details>
  <details><summary class=lbl>Pendências por categoria</summary>${grp(pend,e=>e.d.cat||NC)}</details>`}
 function go(t){tab=t;render()}
@@ -106,7 +107,7 @@ function item(d){const p=person(d.pid),n=d.n||1,nx=parcels(d).find(x=>x.st!='pag
  return `<div class="card it ${d.type} ${nx?'':'ok'}" onclick="detail('${d.id}')"><div class=row><b>${esc(d.desc)}</b><span class="tag ${st[0]}">${st[1]}</span></div><div class=sub>${esc(p?p.name:'')} · ${info} · ${esc(d.cat||NC)}</div><div class=bar><i style="width:${Math.min(100,paid(d)/d.total*100)}%"></i></div><div class=row style="font-size:12px"><span style="color:var(--t3)">pago ${R(paid(d))} de ${R(d.total)}</span><b>falta ${R(rest(d))}</b></div>${nx?`<button class=qb onclick="event.stopPropagation();baixa('${d.id}')">✅ Dar baixa</button>`:''}</div>`}
 let fm={pt:'u',md:'div',n:2};
 function novaDivida(id){const d=id?debt(id):null,p=d&&person(d.pid),ty=d?d.type:(tab=='pagar'?'pagar':'receber');
- fm={pt:d&&d.n>1?'p':'u',md:d&&d.mode||'div',n:d&&d.n>1?d.n:2,cat:d?d.cat||NC:'Outros'};const val=d?(d.val!=null?d.val:d.total):'';
+ fm={pt:d&&d.n>1?'p':'u',md:d&&d.mode||'div',n:d&&d.n>1?d.n:2,cat:d?d.cat||NC:(S.cats.includes('Outros')?'Outros':S.cats[0])};const val=d?(d.val!=null?d.val:d.total):'';
  sheet(`<h3>${d?'Editar dívida':'Nova dívida'}</h3><div class=tabs id=ft><button class="${ty=='receber'?'on':''}" data-v=receber onclick="setTy(this)">Me devem</button><button class="${ty=='pagar'?'on':''}" data-v=pagar onclick="setTy(this)">Eu devo</button></div>
  <label class=lbl>Pessoa ou empresa</label><input id=fp list=pl value="${esc(p?p.name:'')}" oninput="fillPh()"><datalist id=pl>${S.people.map(x=>`<option value="${esc(x.name)}">`).join('')}</datalist>
  <label class=lbl>WhatsApp (opcional, com DDD)</label><input id=fph type=tel value="${esc(p&&p.phone||'')}">
@@ -133,74 +134,4 @@ function saveDebt(id){const n0=$('fp').value.trim(),ds=$('fdesc').value.trim(),v
  let p=S.people.find(x=>x.name.toLowerCase()==n0.toLowerCase());if(!p){p={id:uid(),name:n0,phone:''};S.people.push(p)}
  const ph=$('fph').value.trim();if(ph)p.phone=ph;const ty=document.querySelector('#ft .on').dataset.v,n=fm.pt=='p'?fm.n:1,total=+(n>1&&fm.md=='fix'?v*n:v).toFixed(2),cat=$('fcn').value.trim().slice(0,30)||fm.cat,o={type:ty,pid:p.id,desc:ds,total,due:dt,n,mode:fm.md,val:v,cat};
  const old=id?debt(id):null,pd=old?paid(old):0;
- if(pd>total+.005)return toast('⚠️ O total não pode ser menor que o já pago ('+R(pd)+')');
- const go2=()=>{if(!S.cats.includes(cat)&&cat!=NC)S.cats.push(cat);if(old)Object.assign(old,o);else S.debts.push({id:uid(),...o,pay:[],created:today()});save();closeSh();tab=ty;render();toast('✅ Salvo')};
- if(old&&pd>0&&(old.total!=total||(old.n||1)!=n||old.due!=dt))return ask(`Esta dívida já tem ${R(pd)} pagos. Mudar valor, parcelas ou vencimento redistribui as parcelas, mas os pagamentos são mantidos. Continuar?`,go2);
- go2()}
-function detail(id){const d=debt(id),p=person(d.pid),r=rest(d),rec=d.type=='receber',n=d.n||1,ps=parcels(d),nx=ps.find(x=>x.st!='paga');
- sheet(`<h3>${esc(d.desc)}</h3><div class=sub style="margin:-8px 0 12px">${esc(p.name)} · ${n>1?`${n} parcelas, 1ª em ${fd(d.due)}`:`vence ${fd(d.due)}`}</div>
- <div class=card><div class=row><span class=lbl>Total</span><b>${R(d.total)}</b></div><div class=row style="margin-top:6px"><span class=lbl>${rec?'Recebido':'Pago'}</span><b style="color:var(--g)">${R(paid(d))}</b></div><div class=row style="margin-top:6px"><span class=lbl>Falta</span><b style="color:var(--r)">${R(r)}</b></div></div>
- ${n>1?`<div class=lbl style="margin:14px 0 4px">Parcelas</div>${ps.map(x=>{const t=x.st=='paga'?['okt','Paga']:x.st=='parcial'?['open','Parcial']:x.due<today()?['late','Atrasada']:['open','Aberta'];return `<div class="pay row"><span>${x.i+1}/${n} · ${fd(x.due)} · ${R(x.v)}</span><span class="tag ${t[0]}">${t[1]}</span></div>`}).join('')}`:''}
- <div style="margin:14px 0 4px" class=lbl>${rec?'Recebimentos':'Pagamentos'}</div>${d.pay.length?d.pay.map(x=>`<div class="pay row"><span>${fd(x.d)} · ${R(x.v)}</span><button onclick="delPay('${id}','${x.id}')">✕</button></div>`).join(''):'<div class=sub>Nenhum registro ainda.</div>'}
- ${r?`${n>1?`<button class="btn p" onclick="payNext('${id}')">${rec?'Receber':'Pagar'} próxima parcela (${R(+(nx.v-nx.pp).toFixed(2))})</button>`:''}<label class=lbl style="display:block;margin-top:14px">${n>1?'Ou outro valor (R$)':'Valor '+(rec?'recebido':'pago')+' agora (R$)'}</label><input id=pv type=number step=0.01 inputmode=decimal value="${n>1?'':r}"><button class="btn ${n>1?'':'p'}" onclick="addPay('${id}')">Registrar ${rec?'recebimento':'pagamento'}</button>`:''}
- ${rec&&r?`<button class="btn w" onclick="wa('${id}','c')">📲 Cobrar no WhatsApp</button><button class=btn onclick="cp('${id}','c')">📋 Copiar cobrança</button>`:''}
- ${paid(d)?`<button class="btn w" onclick="wa('${id}','q')">📲 Enviar comprovante</button>`:''}
- <button class=btn onclick="novaDivida('${id}')">✏️ Editar</button><button class="btn d" onclick="delDebt('${id}')">🗑️ Excluir</button>`)}
-let bx={id:''};
-function baixa(id){const d=debt(id),r=rest(d),n=d.n||1,nx=parcels(d).find(x=>x.st!='paga'),nv=+(nx.v-nx.pp).toFixed(2),rec=d.type=='receber';bx={id};
- sheet(`<h3>Dar baixa</h3><div class=sub style="margin:-8px 0 12px">${esc(d.desc)} · ${esc(person(d.pid).name)}</div>
- <div class=card><div class=row><span class=lbl>Falta ${rec?'receber':'pagar'}</span><b style="color:var(--r)">${R(r)}</b></div></div>
- <label class=lbl style="display:block;margin-top:14px">O que foi ${rec?'recebido':'pago'}?</label>
- <div class=chips>${n>1?`<span class="chip on" data-m=n onclick="setBx('n',${nv})">Próxima parcela ${R(nv)}</span>`:''}<span class="chip ${n>1?'':'on'}" data-m=t onclick="setBx('t',${r})">${n>1?'Quitar tudo':'Valor total'} ${R(r)}</span><span class=chip data-m=o onclick="setBx('o','')">Outro valor</span></div>
- <label class=lbl>Valor (R$)</label><input id=bv type=number step=0.01 inputmode=decimal value="${n>1?nv:r}">
- <label class=lbl>Data do ${rec?'recebimento':'pagamento'}</label><input id=bd type=date value="${today()}">
- <button class="btn p" onclick="okBaixa()">Confirmar baixa</button><button class=btn onclick="closeSh()">Cancelar</button>`)}
-function setBx(m,v){document.querySelectorAll('.chip').forEach(x=>x.classList.toggle('on',x.dataset.m==m));$('bv').value=v;if(v==='')$('bv').focus()}
-function okBaixa(){const d=debt(bx.id),v=Math.min(parseFloat($('bv').value),rest(d)),dt=$('bd').value;if(!(v>0)||!okDate(dt))return toast('⚠️ Informe um valor e uma data válidos');
- d.pay.push({id:uid(),d:dt,v:+v.toFixed(2)});save();render();
- sheet(`<h3>${rest(d)==0?'🎉 Dívida quitada!':'✅ Baixa registrada'}</h3><div class=sub style="margin:-8px 0 12px">${esc(d.desc)} · ${R(v)} em ${fd(dt)}</div><button class="btn w" onclick="wa('${d.id}','q')">📲 Enviar comprovante no WhatsApp</button><button class=btn onclick="cp('${d.id}','q')">📋 Copiar comprovante</button><button class=btn onclick="closeSh()">Fechar</button>`)}
-function lote(){const l=S.debts.filter(d=>d.type==tab&&rest(d)>0).sort((a,b)=>nd(a).localeCompare(nd(b))),rec=tab=='receber';
- sheet(`<h3>Dar baixa em lote</h3><div class=sub style="margin:-8px 0 12px">Marque o que já foi ${rec?'recebido':'pago'}. Dívidas parceladas baixam a próxima parcela.</div>
- ${l.map(d=>{const x=parcels(d).find(x=>x.st!='paga'),n=d.n||1;return `<label class="card row" style="margin-bottom:8px"><span style="display:flex;gap:10px;align-items:center;min-width:0"><input type=checkbox class=lk value="${d.id}" style="width:20px;height:20px;margin:0"><span style="min-width:0"><b>${esc(d.desc)}</b><div class=sub>${esc(person(d.pid).name)}${n>1?` · parcela ${x.i+1}/${n}`:''} · vence ${fd(x.due)}</div></span></span><b>${R(+(x.v-x.pp).toFixed(2))}</b></label>`}).join('')}
- <label class=lbl>Data</label><input id=bd type=date value="${today()}"><button class="btn p" onclick="okLote()">Confirmar baixa</button><button class=btn onclick="closeSh()">Cancelar</button>`)}
-function okLote(){const ids=[...document.querySelectorAll('.lk:checked')].map(x=>x.value),dt=$('bd').value;if(!ids.length||!okDate(dt))return toast('⚠️ Marque uma dívida e informe uma data válida');
- ids.forEach(id=>{const d=debt(id),x=d&&parcels(d).find(x=>x.st!='paga');if(x)d.pay.push({id:uid(),d:dt,v:+(x.v-x.pp).toFixed(2)})});
- save();render();closeSh();toast(`✅ ${ids.length} baixa${ids.length>1?'s':''} registrada${ids.length>1?'s':''}`)}
-function payNext(id){const d=debt(id),x=parcels(d).find(x=>x.st!='paga');d.pay.push({id:uid(),d:today(),v:+(x.v-x.pp).toFixed(2)});save();render();detail(id);toast(rest(d)==0?'🎉 Dívida quitada!':'✅ Parcela registrada')}
-function addPay(id){const d=debt(id),v=Math.min(parseFloat($('pv').value),rest(d));if(!(v>0))return toast('⚠️ Informe o valor');
- d.pay.push({id:uid(),d:today(),v});save();render();detail(id);toast(rest(d)==0?'🎉 Dívida quitada!':'✅ Registrado')}
-function delPay(id,pid){ask('Remover este registro de pagamento? Os totais serão recalculados.',()=>{const d=debt(id);d.pay=d.pay.filter(x=>x.id!=pid);save();render();detail(id);toast('Pagamento removido')},'Remover')}
-function delDebt(id){const d=debt(id);ask(`Excluir <b>${esc(d.desc)}</b> e os ${d.pay.length} pagamento(s) registrado(s)? Não dá para desfazer. A pessoa continua cadastrada.`,()=>{S.debts=S.debts.filter(x=>x.id!=id);save();render();toast('🗑️ Dívida excluída')},'Excluir')}
-const cap=s=>s.split(' ').map(w=>w.charAt(0)+w.slice(1).toLowerCase()).join(' ');
-function msg(d,k){const p=person(d.pid),rec=d.type=='receber',n=d.n||1,ps=parcels(d),nx=ps.find(x=>x.st!='paga');
- if(k=='c')return `Olá, ${cap(p.name)}! 👋\nPassando para lembrar da dívida:\n\n📌 ${d.desc}\nTotal: ${R(d.total)}${n>1?` (${n}x)`:''}\nJá pago: ${R(paid(d))}\n*Falta: ${R(rest(d))}*\n${n>1?`Próxima parcela: ${nx.i+1}/${n} · ${R(+(nx.v-nx.pp).toFixed(2))} · vence ${fd(nx.due)}`:`Vencimento: ${fd(nx.due)}`}\n\nQualquer dúvida é só falar. Obrigado!`;
- const l=d.pay[d.pay.length-1];return `✅ *Comprovante*\n\nOlá, ${cap(p.name)}! Confirmando que ${rec?'recebi':'paguei'} ${R(l.v)} em ${fd(l.d)}.\n\n📌 ${d.desc}\nTotal: ${R(d.total)}\nPago até agora: ${R(paid(d))}${n>1?` (${ps.filter(x=>x.st=='paga').length}/${n} parcelas)`:''}\n${rest(d)?`*Falta: ${R(rest(d))}*`:'*Dívida quitada* 🎉'}`}
-function open_(txt,ph){let n=(ph||'').replace(/\D/g,'');if(n&&n.length<=11)n='55'+n;window.open('https://wa.me/'+n+'?text='+encodeURIComponent(txt),'_blank')}
-const wa=(id,k)=>{const d=debt(id);open_(msg(d,k),person(d.pid).phone)};
-function copy(t){(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('📋 Copiado')).catch(()=>{const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove();toast('📋 Copiado')})}
-const cp=(id,k)=>copy(msg(debt(id),k));
-function pessoa(id){const p=person(id),ds=S.debts.filter(d=>d.pid==id),T=t=>ds.filter(d=>d.type==t).reduce((s,d)=>s+rest(d),0),a=T('receber'),b=T('pagar'),
- st=d=>{const x=parcels(d).find(x=>x.st!='paga');return!x?'q':x.due<today()?'a':'p'},g=k=>ds.filter(d=>st(d)==k).sort((x,y)=>nd(x).localeCompare(nd(y))),
- sec=(t,l)=>l.length?`<details ${t=='Atrasadas'?'open':''}><summary class=lbl>${t} (${l.length})</summary>${l.map(item).join('')}</details>`:'',
- hist=ds.flatMap(d=>d.pay.map(x=>({...x,d2:d}))).sort((x,y)=>y.d.localeCompare(x.d)),cats=[...new Set(ds.map(d=>d.cat||NC))],ab=ds.filter(d=>d.type=='receber'&&rest(d));
- sheet(`<h3>${esc(p.name)}</h3><div class=sub style="margin:-8px 0 12px">${p.phone?'📱 '+esc(p.phone):'Sem telefone'}${cats.length?' · '+esc(cats.join(', ')):''}</div>
- <div class=sum><div class=card><div class=lbl>Me deve</div><div class=big style="color:var(--g)">${R(a)}</div></div><div class=card><div class=lbl>Eu devo</div><div class=big style="color:var(--r)">${R(b)}</div></div><div class=card style="grid-column:span 2"><div class=lbl>Saldo entre vocês</div><div class=big style="color:${a>=b?'var(--g)':'var(--r)'}">${R(a-b)}</div></div></div>
- ${sec('Atrasadas',g('a'))}${sec('Pendentes',g('p'))}${sec('Quitadas',g('q'))}
- ${hist.length?`<details><summary class=lbl>Histórico de pagamentos (${hist.length})</summary>${hist.map(x=>`<div class="pay row"><span>${fd(x.d)} · ${esc(x.d2.desc)}</span><b>${R(x.v)}</b></div>`).join('')}</details>`:''}
- ${ab.length?`<button class="btn w" onclick="waAll('${id}')">📲 Cobrar tudo no WhatsApp</button><button class=btn onclick="copy(msgAll('${id}'))">📋 Copiar cobrança</button>`:''}<button class=btn onclick="closeSh()">Fechar</button>`)}
-function msgAll(id){const p=person(id),ab=S.debts.filter(d=>d.pid==id&&d.type=='receber'&&rest(d));
- return `Olá, ${cap(p.name)}! 👋\nResumo do que está em aberto:\n\n${ab.map(d=>{const x=parcels(d).find(x=>x.st!='paga'),n=d.n||1;return `📌 ${d.desc} — falta ${R(rest(d))}${n>1?` · parcela ${x.i+1}/${n}`:''} (vence ${fd(x.due)})`}).join('\n')}\n\n💰 *Total: ${R(ab.reduce((s,d)=>s+rest(d),0))}*\n\nObrigado!`}
-const waAll=id=>open_(msgAll(id),person(id).phone);
-function cfg(){sheet(`<h3>Backup</h3><div class=sub style="margin-bottom:8px;line-height:1.5">Os dados ficam salvos só neste navegador e podem ser perdidos se você limpar os dados do site. Último backup: <b>${S.lastBackup?fd(S.lastBackup):'nunca'}</b>.</div><button class="btn p" onclick="exp()">📤 Exportar backup</button><button class=btn onclick="$('imp').click()">📥 Importar backup</button><input id=imp type=file accept=".json,application/json" hidden onchange="imp(event)"><button class="btn d" onclick="clr()">🗑️ Apagar tudo</button>`)}
-function exp(){S.lastBackup=today();save();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'dividas',v:2,...S},null,1)],{type:'application/json'}));a.download='dividas-'+today()+'.json';a.click()}
-function chk(j){if(!j||typeof j!='object'||!Array.isArray(j.debts)||!Array.isArray(j.people))return'estrutura não reconhecida';
- const ids=new Set();for(const p of j.people){if(!p||!p.id||typeof p.name!='string'||!p.name.trim())return'pessoa inválida';ids.add(p.id)}
- const seen=new Set();for(const d of j.debts){const nm=d&&d.desc;if(!d||!d.id||seen.has(d.id)||!['receber','pagar'].includes(d.type)||typeof d.desc!='string'||!(+d.total>0)||!okDate(d.due)||!ids.has(d.pid))return'dívida inválida ('+(nm||'?')+')';seen.add(d.id);
-  if(d.n!==undefined&&!(d.n>=1&&d.n<=120))return'parcelas inválidas em '+nm;if(d.pay!==undefined&&(!Array.isArray(d.pay)||d.pay.some(x=>!x||!(+x.v>0)||!okDate(x.d))))return'pagamentos inválidos em '+nm;
-  if((d.pay||[]).reduce((s,x)=>s+x.v,0)>+d.total+.005)return'pagamentos maiores que o total em '+nm}return''}
-function imp(e){const f=e.target.files[0];e.target.value='';if(!f)return;if(f.size>5e6)return toast('⚠️ Arquivo grande demais');const r=new FileReader();
- r.onload=x=>{let j;try{j=JSON.parse(x.target.result)}catch(_){return toast('⚠️ O arquivo não é um backup válido')}const er=chk(j);if(er)return toast('⚠️ Backup recusado: '+er);j=norm(j);
-  ask(`Substituir os dados atuais (${S.debts.length} dívidas) pelo backup (${j.debts.length} dívidas)? Um backup dos dados atuais será baixado antes.`,()=>{try{exp()}catch(_){}S={people:j.people,debts:j.debts,cats:j.cats,lastBackup:S.lastBackup};save();render();toast('✅ Backup importado')},'Substituir')};r.readAsText(f)}
-function clr(){ask('Apagar <b>todas</b> as dívidas e pessoas? Exporte um backup antes.',()=>ask('Tem certeza? Esta ação não pode ser desfeita.',()=>{S=norm({});save();render();toast('Dados apagados')},'Apagar tudo'),'Continuar')}
-S=norm(S);save();render();
-</script></body></html>
+ if(p
