@@ -44,9 +44,16 @@ details{margin-top:12px}summary{cursor:pointer;padding:6px 0;list-style:none}sum
 <div id="list"></div></div>
 <button class="fab" onclick="novaDivida()">+</button><div id="sh" onclick="if(event.target==this)closeSh()"><div id="shc"></div></div><div id="toast"></div>
 <script>
+function fatal(e){try{var l=document.getElementById('list')||document.body,b=document.createElement('div');b.className='card';b.innerHTML='<b>⚠️ O programa não conseguiu abrir</b><div class="sub" id="fmsg" style="margin:8px 0;word-break:break-word"></div><div class="sub">Seus dados <b>não foram apagados</b>. Baixe uma cópia antes de qualquer outra coisa.</div><button class="btn p" onclick="rawDl()">📤 Baixar cópia dos meus dados</button><button class="btn" onclick="location.reload()">🔄 Tentar novamente</button>';l.innerHTML='';l.appendChild(b);b.querySelector('#fmsg').textContent=String(e&&e.message||e)}catch(_){}}
+function rawDl(){var t=localStorage.getItem('dividas_v1')||localStorage.getItem('dividas_v1_bak')||'{}',a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'application/json'}));a.download='dividas-copia.json';a.click()}
+function qDl(){var j={};try{j=JSON.parse(localStorage.getItem('dividas_v1'))}catch(_){}var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(j.quarentena||[],null,1)],{type:'application/json'}));a.download='registros-isolados.json';a.click()}
+window.addEventListener('error',function(ev){if(window.BOOT){try{toast('⚠️ Erro inesperado: '+ev.message)}catch(_){}}else fatal(ev.error||ev.message)});
+setTimeout(function(){if(!window.BOOT&&!document.getElementById('fmsg'))fatal('O programa não terminou de carregar. O arquivo pode estar incompleto ou ter sido enviado errado.')},3000);
+</script>
+<script>
 const K='dividas_v1',$=id=>document.getElementById(id);
-let S=(()=>{try{return JSON.parse(localStorage.getItem(K))||{people:[],debts:[]}}catch(e){return{people:[],debts:[]}}})(),tab='receber';
-const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){toast('⚠️ Não foi possível salvar neste navegador')}},uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+let LOADERR=null,S=(()=>{let r=null;try{r=localStorage.getItem(K)}catch(e){}try{return r?JSON.parse(r)||{people:[],debts:[]}:{people:[],debts:[]}}catch(e){LOADERR='Os dados salvos neste navegador não puderam ser lidos.';return{people:[],debts:[]}}})(),tab='receber';
+const save=()=>{if(LOADERR)return;try{localStorage.setItem(K,JSON.stringify(S))}catch(e){toast('⚠️ Não foi possível salvar neste navegador')}},uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const R=v=>'R$ '+v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10),fd=s=>s.split('-').reverse().join('/');
@@ -54,8 +61,14 @@ const paid=d=>d.pay.reduce((s,p)=>s+p.v,0),rest=d=>Math.max(0,+(d.total-paid(d))
 const toast=m=>{$('toast').textContent=m;$('toast').classList.add('on');setTimeout(()=>$('toast').classList.remove('on'),2000)};
 const sheet=h=>{$('shc').innerHTML=h;$('sh').classList.add('on')},closeSh=()=>$('sh').classList.remove('on');
 const CATS=['Alimentação','Moradia','Transporte','Empréstimos','Compras','Saúde','Educação','Serviços','Outros'],NC='Não categorizada';
-function norm(s){s=s&&typeof s=='object'?s:{};s.people=Array.isArray(s.people)?s.people:[];s.debts=Array.isArray(s.debts)?s.debts:[];s.cats=Array.isArray(s.cats)&&s.cats.length?s.cats:CATS.slice();
- s.debts.forEach(d=>{d.n=d.n||1;d.pay=Array.isArray(d.pay)?d.pay:[];d.cat=d.cat||NC});return s}
+function norm(s){s=s&&typeof s=='object'?s:{};
+ if((s.people!==undefined&&!Array.isArray(s.people))||(s.debts!==undefined&&!Array.isArray(s.debts)))throw new Error('A lista de dívidas ou de pessoas está em formato inválido.');
+ s.people=(s.people||[]).filter(p=>p&&typeof p=='object'&&p.id&&typeof p.name=='string');s.cats=Array.isArray(s.cats)?s.cats.filter(x=>x&&typeof x=='string'):[];if(!s.cats.length)s.cats=CATS.slice();
+ s.quarentena=Array.isArray(s.quarentena)?s.quarentena:[];const ok=[];
+ (s.debts||[]).forEach(d=>{const v=d&&typeof d=='object'&&d.id&&['receber','pagar'].includes(d.type)&&+d.total>0&&typeof d.due=='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d.due)&&!isNaN(new Date(d.due))&&(d.n===undefined||(d.n>=1&&d.n<=1000))&&(d.pay===undefined||(Array.isArray(d.pay)&&d.pay.every(x=>x&&+x.v>0&&typeof x.d=='string')));
+  if(!v){if(!s.quarentena.some(q=>q&&d&&q.id==d.id&&q.desc==d.desc))s.quarentena.push(d);return}
+  d.total=+d.total;d.n=d.n||1;d.pay=(d.pay||[]).map(x=>({...x,v:+x.v}));d.cat=d.cat||NC;d.pid=d.pid||uid();if(!s.people.some(p=>p.id==d.pid))s.people.push({id:d.pid,name:'(sem nome)',phone:''});ok.push(d)});
+ s.debts=ok;return s}
 const okDate=s=>/^\d{4}-\d{2}-\d{2}$/.test(s)&&!isNaN(new Date(s))&&+s.slice(0,4)>=2000&&+s.slice(0,4)<=2100;
 function ask(m,ok,lb){sheet(`<h3>Confirmar</h3><div style="margin:-4px 0 16px;line-height:1.5">${m}</div><button class="btn d" id=ya>${lb||'Confirmar'}</button><button class=btn onclick="closeSh()">Cancelar</button>`);$('ya').onclick=()=>{closeSh();ok()}}
 const MN=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
@@ -83,7 +96,8 @@ function calView(){const all=ent(),m=all.filter(e=>e.x.due.startsWith(ym())),fir
  <details><summary class=lbl>Pendências por favorecido</summary>${grp(pend,e=>(person(e.d.pid)||{}).name||'—')}</details>
  <details><summary class=lbl>Pendências por categoria</summary>${grp(pend,e=>e.d.cat||NC)}</details>`}
 function go(t){tab=t;render()}
-function render(){
+function render(){try{render0()}catch(e){fatal(e)}}
+function render0(){
  const sm=t=>S.debts.filter(d=>d.type==t).reduce((s,d)=>s+rest(d),0),a=sm('receber'),b=sm('pagar');
  $('sum').innerHTML=`<div class=card><div class=lbl>Me devem</div><div class=big style="color:var(--g)">${R(a)}</div></div><div class=card><div class=lbl>Eu devo</div><div class=big style="color:var(--r)">${R(b)}</div></div><div class=card style="grid-column:span 2"><div class=lbl>Saldo (o que entra menos o que sai)</div><div class=big style="color:${a>=b?'var(--g)':'var(--r)'}">${R(a-b)}</div></div>`;
  document.querySelectorAll('.top button').forEach(x=>x.classList.toggle('on',x.dataset.t==tab));
@@ -96,6 +110,7 @@ function render(){
   h=l.length?l.map(item).join(''):`<div class=empty>${tab=='receber'?'Ninguém te deve nada por enquanto.':'Você não tem dívidas registradas.'}<br>Toque em + para adicionar.</div>`;
  }
  if(tab!='pessoas'&&tab!='cal'&&S.debts.some(d=>d.type==tab&&rest(d)>0))h=`<button class="btn p" style="margin:0 0 12px" onclick="lote()">✅ Dar baixa ${tab=='receber'?'nos recebimentos':'nos pagamentos'}</button>`+h;
+ if(S.quarentena&&S.quarentena.length)h=`<div class=card style="margin-bottom:10px;border-left:4px solid #f59e0b"><b>⚠️ ${S.quarentena.length} registro(s) com dados inválidos foram isolados</b><div class=sub style="margin:4px 0">Não foram apagados e não entram nos cálculos.</div><button class=btn onclick="qDl()">📤 Baixar registros isolados</button></div>`+h;
  $('list').innerHTML=h;
 }
 const mAdd=(s,i)=>{const[y,m,d]=s.split('-').map(Number),t=new Date(y,m-1+i,1),dm=new Date(t.getFullYear(),t.getMonth()+1,0).getDate();t.setDate(Math.min(d,dm));return new Date(t-t.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
@@ -134,4 +149,86 @@ function saveDebt(id){const n0=$('fp').value.trim(),ds=$('fdesc').value.trim(),v
  let p=S.people.find(x=>x.name.toLowerCase()==n0.toLowerCase());if(!p){p={id:uid(),name:n0,phone:''};S.people.push(p)}
  const ph=$('fph').value.trim();if(ph)p.phone=ph;const ty=document.querySelector('#ft .on').dataset.v,n=fm.pt=='p'?fm.n:1,total=+(n>1&&fm.md=='fix'?v*n:v).toFixed(2),cat=$('fcn').value.trim().slice(0,30)||fm.cat,o={type:ty,pid:p.id,desc:ds,total,due:dt,n,mode:fm.md,val:v,cat};
  const old=id?debt(id):null,pd=old?paid(old):0;
- if(p
+ if(pd>total+.005)return toast('⚠️ O total não pode ser menor que o já pago ('+R(pd)+')');
+ const go2=()=>{if(!S.cats.includes(cat)&&cat!=NC)S.cats.push(cat);if(old)Object.assign(old,o);else S.debts.push({id:uid(),...o,pay:[],created:today()});save();closeSh();tab=ty;render();toast('✅ Salvo')};
+ if(old&&pd>0&&(old.total!=total||(old.n||1)!=n||old.due!=dt))return ask(`Esta dívida já tem ${R(pd)} pagos. Mudar valor, parcelas ou vencimento redistribui as parcelas, mas os pagamentos são mantidos. Continuar?`,go2);
+ go2()}
+function detail(id){const d=debt(id),p=person(d.pid),r=rest(d),rec=d.type=='receber',n=d.n||1,ps=parcels(d),nx=ps.find(x=>x.st!='paga');
+ sheet(`<h3>${esc(d.desc)}</h3><div class=sub style="margin:-8px 0 12px">${esc(p.name)} · ${n>1?`${n} parcelas, 1ª em ${fd(d.due)}`:`vence ${fd(d.due)}`}</div>
+ <div class=card><div class=row><span class=lbl>Total</span><b>${R(d.total)}</b></div><div class=row style="margin-top:6px"><span class=lbl>${rec?'Recebido':'Pago'}</span><b style="color:var(--g)">${R(paid(d))}</b></div><div class=row style="margin-top:6px"><span class=lbl>Falta</span><b style="color:var(--r)">${R(r)}</b></div></div>
+ ${n>1?`<div class=lbl style="margin:14px 0 4px">Parcelas</div>${ps.map(x=>{const t=x.st=='paga'?['okt','Paga']:x.st=='parcial'?['open','Parcial']:x.due<today()?['late','Atrasada']:['open','Aberta'];return `<div class="pay row"><span>${x.i+1}/${n} · ${fd(x.due)} · ${R(x.v)}</span><span class="tag ${t[0]}">${t[1]}</span></div>`}).join('')}`:''}
+ <div style="margin:14px 0 4px" class=lbl>${rec?'Recebimentos':'Pagamentos'}</div>${d.pay.length?d.pay.map(x=>`<div class="pay row"><span>${fd(x.d)} · ${R(x.v)}</span><button onclick="delPay('${id}','${x.id}')">✕</button></div>`).join(''):'<div class=sub>Nenhum registro ainda.</div>'}
+ ${r?`${n>1?`<button class="btn p" onclick="payNext('${id}')">${rec?'Receber':'Pagar'} próxima parcela (${R(+(nx.v-nx.pp).toFixed(2))})</button>`:''}<label class=lbl style="display:block;margin-top:14px">${n>1?'Ou outro valor (R$)':'Valor '+(rec?'recebido':'pago')+' agora (R$)'}</label><input id=pv type=number step=0.01 inputmode=decimal value="${n>1?'':r}"><button class="btn ${n>1?'':'p'}" onclick="addPay('${id}')">Registrar ${rec?'recebimento':'pagamento'}</button>`:''}
+ ${rec&&r?`<button class="btn w" onclick="wa('${id}','c')">📲 Cobrar no WhatsApp</button><button class=btn onclick="cp('${id}','c')">📋 Copiar cobrança</button>`:''}
+ ${paid(d)?`<button class="btn w" onclick="wa('${id}','q')">📲 Enviar comprovante</button>`:''}
+ <button class=btn onclick="novaDivida('${id}')">✏️ Editar</button><button class="btn d" onclick="delDebt('${id}')">🗑️ Excluir</button>`)}
+let bx={id:''};
+function baixa(id){const d=debt(id),r=rest(d),n=d.n||1,nx=parcels(d).find(x=>x.st!='paga'),nv=+(nx.v-nx.pp).toFixed(2),rec=d.type=='receber';bx={id};
+ sheet(`<h3>Dar baixa</h3><div class=sub style="margin:-8px 0 12px">${esc(d.desc)} · ${esc(person(d.pid).name)}</div>
+ <div class=card><div class=row><span class=lbl>Falta ${rec?'receber':'pagar'}</span><b style="color:var(--r)">${R(r)}</b></div></div>
+ <label class=lbl style="display:block;margin-top:14px">O que foi ${rec?'recebido':'pago'}?</label>
+ <div class=chips>${n>1?`<span class="chip on" data-m=n onclick="setBx('n',${nv})">Próxima parcela ${R(nv)}</span>`:''}<span class="chip ${n>1?'':'on'}" data-m=t onclick="setBx('t',${r})">${n>1?'Quitar tudo':'Valor total'} ${R(r)}</span><span class=chip data-m=o onclick="setBx('o','')">Outro valor</span></div>
+ <label class=lbl>Valor (R$)</label><input id=bv type=number step=0.01 inputmode=decimal value="${n>1?nv:r}">
+ <label class=lbl>Data do ${rec?'recebimento':'pagamento'}</label><input id=bd type=date value="${today()}">
+ <button class="btn p" onclick="okBaixa()">Confirmar baixa</button><button class=btn onclick="closeSh()">Cancelar</button>`)}
+function setBx(m,v){document.querySelectorAll('.chip').forEach(x=>x.classList.toggle('on',x.dataset.m==m));$('bv').value=v;if(v==='')$('bv').focus()}
+function okBaixa(){const d=debt(bx.id),v=Math.min(parseFloat($('bv').value),rest(d)),dt=$('bd').value;if(!(v>0)||!okDate(dt))return toast('⚠️ Informe um valor e uma data válidos');
+ d.pay.push({id:uid(),d:dt,v:+v.toFixed(2)});save();render();
+ sheet(`<h3>${rest(d)==0?'🎉 Dívida quitada!':'✅ Baixa registrada'}</h3><div class=sub style="margin:-8px 0 12px">${esc(d.desc)} · ${R(v)} em ${fd(dt)}</div><button class="btn w" onclick="wa('${d.id}','q')">📲 Enviar comprovante no WhatsApp</button><button class=btn onclick="cp('${d.id}','q')">📋 Copiar comprovante</button><button class=btn onclick="closeSh()">Fechar</button>`)}
+function lote(){const l=S.debts.filter(d=>d.type==tab&&rest(d)>0).sort((a,b)=>nd(a).localeCompare(nd(b))),rec=tab=='receber';
+ sheet(`<h3>Dar baixa em lote</h3><div class=sub style="margin:-8px 0 12px">Marque o que já foi ${rec?'recebido':'pago'}. Dívidas parceladas baixam a próxima parcela.</div>
+ ${l.map(d=>{const x=parcels(d).find(x=>x.st!='paga'),n=d.n||1;return `<label class="card row" style="margin-bottom:8px"><span style="display:flex;gap:10px;align-items:center;min-width:0"><input type=checkbox class=lk value="${d.id}" style="width:20px;height:20px;margin:0"><span style="min-width:0"><b>${esc(d.desc)}</b><div class=sub>${esc(person(d.pid).name)}${n>1?` · parcela ${x.i+1}/${n}`:''} · vence ${fd(x.due)}</div></span></span><b>${R(+(x.v-x.pp).toFixed(2))}</b></label>`}).join('')}
+ <label class=lbl>Data</label><input id=bd type=date value="${today()}"><button class="btn p" onclick="okLote()">Confirmar baixa</button><button class=btn onclick="closeSh()">Cancelar</button>`)}
+function okLote(){const ids=[...document.querySelectorAll('.lk:checked')].map(x=>x.value),dt=$('bd').value;if(!ids.length||!okDate(dt))return toast('⚠️ Marque uma dívida e informe uma data válida');
+ ids.forEach(id=>{const d=debt(id),x=d&&parcels(d).find(x=>x.st!='paga');if(x)d.pay.push({id:uid(),d:dt,v:+(x.v-x.pp).toFixed(2)})});
+ save();render();closeSh();toast(`✅ ${ids.length} baixa${ids.length>1?'s':''} registrada${ids.length>1?'s':''}`)}
+function payNext(id){const d=debt(id),x=parcels(d).find(x=>x.st!='paga');d.pay.push({id:uid(),d:today(),v:+(x.v-x.pp).toFixed(2)});save();render();detail(id);toast(rest(d)==0?'🎉 Dívida quitada!':'✅ Parcela registrada')}
+function addPay(id){const d=debt(id),v=Math.min(parseFloat($('pv').value),rest(d));if(!(v>0))return toast('⚠️ Informe o valor');
+ d.pay.push({id:uid(),d:today(),v});save();render();detail(id);toast(rest(d)==0?'🎉 Dívida quitada!':'✅ Registrado')}
+function delPay(id,pid){ask('Remover este registro de pagamento? Os totais serão recalculados.',()=>{const d=debt(id);d.pay=d.pay.filter(x=>x.id!=pid);save();render();detail(id);toast('Pagamento removido')},'Remover')}
+function delDebt(id){const d=debt(id);ask(`Excluir <b>${esc(d.desc)}</b> e os ${d.pay.length} pagamento(s) registrado(s)? Não dá para desfazer. A pessoa continua cadastrada.`,()=>{S.debts=S.debts.filter(x=>x.id!=id);save();render();toast('🗑️ Dívida excluída')},'Excluir')}
+const cap=s=>s.split(' ').map(w=>w.charAt(0)+w.slice(1).toLowerCase()).join(' ');
+function msg(d,k){const p=person(d.pid),rec=d.type=='receber',n=d.n||1,ps=parcels(d),nx=ps.find(x=>x.st!='paga');
+ if(k=='c')return `Olá, ${cap(p.name)}! 👋\nPassando para lembrar do pagamento:\n\n📌 ${d.desc}\n${n>1?`Parcela ${nx.i+1}/${n}: ${R(+(nx.v-nx.pp).toFixed(2))}`:`Valor: ${R(rest(d))}`}\nVencimento: ${fd(nx.due)}\n\nQualquer dúvida é só falar. Obrigado!`;
+ const l=d.pay[d.pay.length-1];return `✅ *Comprovante*\n\nOlá, ${cap(p.name)}! Confirmando que ${rec?'recebi':'paguei'} ${R(l.v)} em ${fd(l.d)}.\n\n📌 ${d.desc}\nTotal: ${R(d.total)}\nPago até agora: ${R(paid(d))}${n>1?` (${ps.filter(x=>x.st=='paga').length}/${n} parcelas)`:''}\n${rest(d)?`*Falta: ${R(rest(d))}*`:'*Dívida quitada* 🎉'}`}
+function open_(txt,ph){let n=(ph||'').replace(/\D/g,'');if(n&&n.length<=11)n='55'+n;window.open('https://wa.me/'+n+'?text='+encodeURIComponent(txt),'_blank')}
+const wa=(id,k)=>{const d=debt(id);open_(msg(d,k),person(d.pid).phone)};
+function copy(t){(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('📋 Copiado')).catch(()=>{const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove();toast('📋 Copiado')})}
+const cp=(id,k)=>copy(msg(debt(id),k));
+function pessoa(id){const p=person(id),ds=S.debts.filter(d=>d.pid==id),T=t=>ds.filter(d=>d.type==t).reduce((s,d)=>s+rest(d),0),a=T('receber'),b=T('pagar'),
+ st=d=>{const x=parcels(d).find(x=>x.st!='paga');return!x?'q':x.due<today()?'a':'p'},g=k=>ds.filter(d=>st(d)==k).sort((x,y)=>nd(x).localeCompare(nd(y))),
+ sec=(t,l)=>l.length?`<details ${t=='Atrasadas'?'open':''}><summary class=lbl>${t} (${l.length})</summary>${l.map(item).join('')}</details>`:'',
+ hist=ds.flatMap(d=>d.pay.map(x=>({...x,d2:d}))).sort((x,y)=>y.d.localeCompare(x.d)),cats=[...new Set(ds.map(d=>d.cat||NC))],ab=ds.filter(d=>d.type=='receber'&&rest(d));
+ sheet(`<h3>${esc(p.name)}</h3><div class=sub style="margin:-8px 0 12px">${p.phone?'📱 '+esc(p.phone):'Sem telefone'}${cats.length?' · '+esc(cats.join(', ')):''}</div>
+ <div class=sum><div class=card><div class=lbl>Me deve</div><div class=big style="color:var(--g)">${R(a)}</div></div><div class=card><div class=lbl>Eu devo</div><div class=big style="color:var(--r)">${R(b)}</div></div><div class=card style="grid-column:span 2"><div class=lbl>Saldo entre vocês</div><div class=big style="color:${a>=b?'var(--g)':'var(--r)'}">${R(a-b)}</div></div></div>
+ ${sec('Atrasadas',g('a'))}${sec('Pendentes',g('p'))}${sec('Quitadas',g('q'))}
+ ${hist.length?`<details><summary class=lbl>Histórico de pagamentos (${hist.length})</summary>${hist.map(x=>`<div class="pay row"><span>${fd(x.d)} · ${esc(x.d2.desc)}</span><b>${R(x.v)}</b></div>`).join('')}</details>`:''}
+ ${ab.length?`<button class="btn w" onclick="waAll('${id}')">📲 Cobrar tudo no WhatsApp</button><button class=btn onclick="copy(msgAll('${id}'))">📋 Copiar cobrança</button>`:''}<button class=btn onclick="closeSh()">Fechar</button>`)}
+function msgAll(id){const p=person(id),it=S.debts.filter(d=>d.pid==id&&d.type=='receber'&&rest(d)).map(d=>{const x=parcels(d).find(x=>x.st!='paga');return{d,x,n:d.n||1,v:+(x.v-x.pp).toFixed(2)}});
+ return `Olá, ${cap(p.name)}! 👋\nResumo do que está em aberto:\n\n${it.map(e=>`📌 ${e.d.desc} — ${R(e.v)}${e.n>1?` · parcela ${e.x.i+1}/${e.n}`:''} (vence ${fd(e.x.due)})`).join('\n')}\n\n💰 *Total a pagar: ${R(it.reduce((s,e)=>s+e.v,0))}*\n\nObrigado!`}
+const waAll=id=>open_(msgAll(id),person(id).phone);
+const hasCat=v=>[...S.cats,NC].some(x=>x.toLowerCase()==v.toLowerCase());
+function catMgr(){const n=k=>S.debts.filter(d=>(d.cat||NC)==k).length,q=k=>`<small style="color:var(--t3)">· ${n(k)} dívida(s)</small>`;
+ sheet(`<h3>Categorias</h3><div class=sub style="margin:-8px 0 12px">Renomear ou remover atualiza as dívidas vinculadas.</div>
+ ${S.cats.map((x,i)=>`<div class="pay row"><span>${esc(x)} ${q(x)}</span><span><button onclick="renCat(${i})">✏️</button><button onclick="delCat(${i})">🗑️</button></span></div>`).join('')}
+ ${n(NC)?`<div class="pay row"><span>${NC} ${q(NC)}</span><span class=sub>padrão</span></div>`:''}
+ <label class=lbl style="display:block;margin-top:14px">Nova categoria</label><input id=ncat maxlength=30 placeholder="Ex: Pets"><button class="btn p" onclick="addCat()">Adicionar</button><button class=btn onclick="closeSh()">Fechar</button>`)}
+function addCat(){const v=$('ncat').value.trim().slice(0,30);if(!v)return toast('⚠️ Informe um nome');if(hasCat(v))return toast('⚠️ Essa categoria já existe');S.cats.push(v);save();catMgr();toast('✅ Categoria adicionada')}
+function renCat(i){sheet(`<h3>Renomear categoria</h3><input id=rcat maxlength=30 value="${esc(S.cats[i])}"><button class="btn p" onclick="okRen(${i})">Salvar</button><button class=btn onclick="catMgr()">Cancelar</button>`)}
+function okRen(i){const v=$('rcat').value.trim().slice(0,30),o=S.cats[i];if(!v)return toast('⚠️ Informe um nome');if(v.toLowerCase()!=o.toLowerCase()&&hasCat(v))return toast('⚠️ Já existe uma categoria com esse nome');
+ S.debts.forEach(d=>{if(d.cat==o)d.cat=v});S.cats[i]=v;save();render();catMgr();toast('✅ Categoria renomeada')}
+function delCat(i){const o=S.cats[i],k=S.debts.filter(d=>d.cat==o).length;if(S.cats.length<2)return toast('⚠️ Mantenha ao menos uma categoria');
+ ask(`Remover <b>${esc(o)}</b>?${k?` As ${k} dívida(s) dessa categoria passarão para "${NC}".`:''}`,()=>{S.debts.forEach(d=>{if(d.cat==o)d.cat=NC});S.cats.splice(i,1);save();render();catMgr();toast('Categoria removida')},'Remover')}
+function cfg(){sheet(`<h3>Configurações</h3><div class=sub style="margin-bottom:8px;line-height:1.5">Os dados ficam salvos só neste navegador e podem ser perdidos se você limpar os dados do site. Último backup: <b>${S.lastBackup?fd(S.lastBackup):'nunca'}</b>.</div><button class=btn onclick="catMgr()">🏷️ Gerenciar categorias</button><button class="btn p" onclick="exp()">📤 Exportar backup</button><button class=btn onclick="$('imp').click()">📥 Importar backup</button><input id=imp type=file accept=".json,application/json" hidden onchange="imp(event)"><button class="btn d" onclick="clr()">🗑️ Apagar tudo</button>`)}
+function exp(){S.lastBackup=today();save();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'dividas',v:2,...S},null,1)],{type:'application/json'}));a.download='dividas-'+today()+'.json';a.click()}
+function chk(j){if(!j||typeof j!='object'||!Array.isArray(j.debts)||!Array.isArray(j.people))return'estrutura não reconhecida';
+ const ids=new Set();for(const p of j.people){if(!p||!p.id||typeof p.name!='string'||!p.name.trim())return'pessoa inválida';ids.add(p.id)}
+ const seen=new Set();for(const d of j.debts){const nm=d&&d.desc;if(!d||!d.id||seen.has(d.id)||!['receber','pagar'].includes(d.type)||typeof d.desc!='string'||!(+d.total>0)||!okDate(d.due)||!ids.has(d.pid))return'dívida inválida ('+(nm||'?')+')';seen.add(d.id);
+  if(d.n!==undefined&&!(d.n>=1&&d.n<=120))return'parcelas inválidas em '+nm;if(d.pay!==undefined&&(!Array.isArray(d.pay)||d.pay.some(x=>!x||!(+x.v>0)||!okDate(x.d))))return'pagamentos inválidos em '+nm;
+  if((d.pay||[]).reduce((s,x)=>s+x.v,0)>+d.total+.005)return'pagamentos maiores que o total em '+nm}return''}
+function imp(e){const f=e.target.files[0];e.target.value='';if(!f)return;if(f.size>5e6)return toast('⚠️ Arquivo grande demais');const r=new FileReader();
+ r.onload=x=>{let j;try{j=JSON.parse(x.target.result)}catch(_){return toast('⚠️ O arquivo não é um backup válido')}const er=chk(j);if(er)return toast('⚠️ Backup recusado: '+er);j=norm(j);
+  ask(`Substituir os dados atuais (${S.debts.length} dívidas) pelo backup (${j.debts.length} dívidas)? Um backup dos dados atuais será baixado antes.`,()=>{try{exp()}catch(_){}S={people:j.people,debts:j.debts,cats:j.cats,lastBackup:S.lastBackup};save();render();toast('✅ Backup importado')},'Substituir')};r.readAsText(f)}
+function clr(){ask('Apagar <b>todas</b> as dívidas e pessoas? Exporte um backup antes.',()=>ask('Tem certeza? Esta ação não pode ser desfeita.',()=>{S=norm({});save();render();toast('Dados apagados')},'Apagar tudo'),'Continuar')}
+try{if(LOADERR)fatal(new Error(LOADERR));else{const r=localStorage.getItem(K);if(r&&S.debts&&S.debts.length){try{localStorage.setItem(K+'_bak',r)}catch(_){}}S=norm(S);save();render();window.BOOT=1}}catch(e){fatal(e)}
+</script></body></html>
